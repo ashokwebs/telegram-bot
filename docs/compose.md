@@ -55,7 +55,7 @@ Override any of these by exporting them in your shell or via an `.env` file befo
 
 ## Data Persistence
 
-Bot state is stored in the `mock-data` named volume, mounted at `/app/data`. This means data survives `container restarts and `docker compose down`.
+Bot state is stored in the `mock-data` named volume, mounted at `/app/data`. This is the only writable mount: both service root filesystems are read-only, and no source tree or host path is mounted into the containers. Data survives container restarts and `docker compose down`.
 
 To reset state completely:
 
@@ -66,7 +66,36 @@ docker compose -f docker-compose.mock.yml down -v
 
 ## Security
 
-Both services run as a non-root user, matching the production `Dockerfile`. Do not run the mock stack in production.
+Both services run as a non-root user, matching the production `Dockerfile`, and are hardened in `docker-compose.mock.yml`:
+
+- `read_only: true` — the container root filesystem is read-only. Only the `mock-data` named volume at `/app/data` is mounted writable, so the mock RPC and bot can write cursor, status, and audit state.
+- `cap_drop: [ALL]` — all Linux capabilities are dropped; the services bind unprivileged ports and need none.
+- `security_opt: ["no-new-privileges:true"]` — processes cannot gain new privileges through setuid or setgid binaries.
+
+Do not run the mock stack in production.
+
+### Image contents
+
+The image never carries credentials or state: `.dockerignore` excludes dotenv
+files (`.env`, `.env.*`, `*.env`) and runtime state (`data/*`, `cursor.json*`,
+`*.jsonl`, `*.db`, `*.bak`), and the runtime stage of the `Dockerfile` copies
+only `dist/` and `package*.json`. `.env.example` is the one dotenv-shaped file
+that ships — it is a credential-free template.
+
+CI enforces this on every push and pull request: it builds the image locally
+(no registry credentials, no push), lists the files inside the container, and
+fails if any forbidden path is present. Reproduce it locally with:
+
+```bash
+docker build --tag mimir-telegram-bot:local .
+docker run --rm --entrypoint sh mimir-telegram-bot:local \
+  -c 'find /app -maxdepth 4 \( -name ".*" -o -name "*.json" -o -name "*.jsonl" -o -name "*.db" -o -name "*.sqlite*" -o -name "*.bak" \) -print' \
+  > image-contents.txt
+node scripts/check-image-contents.mjs --list image-contents.txt --context .
+```
+
+`npm run image:check` runs the build-context half of the same check without
+Docker.
 
 ## Common Commands
 

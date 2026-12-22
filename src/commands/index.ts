@@ -23,6 +23,7 @@ import "./about.js";
 import "./menu.js";
 import "./status.js";
 import "./events.js";
+import "./activity.js";
 import "./claim.js";
 import "./closing.js";
 import "./audit.js";
@@ -144,6 +145,12 @@ export {
   toCanonicalEventSummary,
   type CanonicalEventSummary,
 } from "./events.js";
+export {
+  activityCommand,
+  activityWindow,
+  resolveActivityEvents,
+  toActivityEvent,
+} from "./activity.js";
 export { logExportCommand } from "./log-export.js";
 export {
   matchPreviewCommand,

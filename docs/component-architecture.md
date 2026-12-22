@@ -166,6 +166,7 @@ The bot uses grammy for Telegram integration with a thin command layer and a sin
 - `/start`, `/help`: Bot information and command list
 - `/status`: Poller state, chain clock skew, cursors, counters, last error
 - `/events`: Paginated, bounded lookup of retained canonical event summaries
+- `/activity`: Counts and volume totals summarized from the retained event window
 - `/claim <claim_id>`: Read-only timeline from the same in-memory event window
 - `/closing [horizon]`: Open squad markets whose deadline falls within a bounded horizon (default 24h, 1m–7d), from the same window
 - `/health`: Health assessment and operational readiness

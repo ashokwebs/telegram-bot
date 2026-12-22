@@ -129,11 +129,19 @@ looks healthy but notifies nobody.
 
 ## Commands
 
+The `/activity` response uses a bold **Activity summary** heading and literal dash
+list markers. Telegram consumes the MarkdownV2 escapes; users see ordinary decimal
+amounts, for example `- Total stake: 3.0000001`. An empty retained window still
+shows every counter and volume as zero. The wire message escapes each list dash
+and decimal point (`\- Total stake: 0\.0000000`) so Telegram accepts both empty
+and populated summaries with `parse_mode: "MarkdownV2"`.
+
 | Command | What it does |
 |---|---|
 | `/start` | What the bot is |
 | `/help` | Same, plus the command list |
 | `/claim <claim_id>` | Show recent events for one non-negative claim ID in ledger order, e.g. `/claim 42`. Available in allowed chats. The bot searches the last 100 observed events in memory. A restart clears this window, so an unseen ID may still exist on-chain. |
+| `/activity` | Summarize retained recent event activity: claim and squad counts, total stake, and total deposit volume. Available in allowed chats. |
 | `/closing [horizon]` | List open squad markets whose deadline falls within the horizon, soonest first, e.g. `/closing 6h`. The horizon is a whole number of minutes, hours or days (`90m`, `6h`, `2d`; a bare number means hours) from `1m` to `7d`, default `24h`; anything else gets the usage message. Shows at most 20 markets. Available in allowed chats. Reads the same in-memory window of the last 100 observed events as `/claim`, so a market created before that window or before a restart is not listed. |
 | `/status` | Chain tip, the RPC's retained-history floor, the chain clock skew (newest chain close time the bot has seen, against its own clock), both watched contract ids, the last ledger an event was seen in per contract, the persisted cursor, poll/send/skip/dedup counters (plus messages dropped by a shutdown drain and cursors automatically rewound to the retained floor), and the last error |
 | `/audit` | Operator only. The operator audit report: recent scan failures, send failures, skipped and cap-dropped events, cursor problems — redacted and bounded (see [Operator audit trail](#operator-audit-trail)) |
@@ -170,6 +178,11 @@ in `src/commands/`, an import in `src/commands/index.ts`, metadata in `src/i18n.
 and `src/commands/help-detail.ts`, and regenerating `docs/commands.md`; the shared
 registrar applies each module's gates. This changes no cursor files or deployment
 settings.
+
+In private chats, a misspelled slash command can trigger a suggestion from the
+sender's command menu. If no command is close enough, the hint points to `/help`.
+Hidden commands never appear in suggestions, even for the operator. Typing a
+registered command exactly never triggers a hint.
 
 Commands from a user other than `OPERATOR_TELEGRAM_USER_ID` receive no control
 response and cannot mutate poller state — this includes `/audit`, whose report
@@ -804,14 +817,17 @@ endpoint, and `STELLAR_NETWORK_PASSPHRASE` controls network labeling for
 explorer links. The client sends no signing material and creates no wallet.
 Explorer path components are URL-encoded; custom `STELLAR_EXPLORER_BASE_URL`
 values are supported without changing cursor or decoder compatibility.
-Notifications only link `https:` URLs; any other explorer or app origin renders
-the `tx` label as inert text (see [docs/notification-links.md](docs/notification-links.md)).
+Notifications only link `https:` URLs, so `STELLAR_EXPLORER_BASE_URL` and
+`MIMIR_APP_URL` must be `https:` URLs the link policy can render; other values
+fail fast at startup. The `mock` profile also accepts loopback `http:` URLs.
+See [docs/notification-links.md](docs/notification-links.md).
 endpoint without embedded credentials (`user:pass@host` is rejected before
 startup, reporting only the affected configuration key), and
 `STELLAR_NETWORK_PASSPHRASE` controls network labeling for explorer links. The
 client sends no signing material and creates no wallet. Explorer path components
 are URL-encoded; custom `STELLAR_EXPLORER_BASE_URL` values are supported without
-changing cursor or decoder compatibility.
+changing cursor or decoder compatibility, but must be `https:` URLs the link
+policy can render (loopback `http:` only in the `mock` profile).
 
 ## Cursor persistence
 
